@@ -7,7 +7,7 @@ import yfinance as yf
 
 
 def fetch_price_history(ticker: str, start: str, end: str | None) -> pd.DataFrame:
-    data = yf.download(ticker, start=start, end=end, auto_adjust=False, progress=False)
+    data = yf.download(ticker, start=start, end=end, auto_adjust=False, progress=False, multi_level_index=False)
     if data.empty:
         raise ValueError(f"No data returned for {ticker}")
 

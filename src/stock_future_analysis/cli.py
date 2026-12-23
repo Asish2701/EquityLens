@@ -10,7 +10,7 @@ import pandas as pd
 
 from .config import Defaults
 from .data import fetch_price_history, load_raw_data, save_raw_data
-from .features import build_features
+from .features import build_features, latest_features
 from .model import evaluate_model, train_model
 
 
@@ -47,11 +47,13 @@ def train_command(args: argparse.Namespace) -> None:
     X, y, full_df = build_features(df, args.horizon_days)
     X_train, X_test, y_train, y_test = _split_time_ordered(X, y, args.test_size)
 
-    model = train_model(X_train, y_train, args.random_state)
+    # Prevent future labels in training from overlapping the evaluation period.
+    known = full_df.loc[X_train.index, "target_date"] < full_df.loc[X_test.index[0], "date"]
+    model = train_model(X_train[known], y_train[known], args.random_state)
     metrics = evaluate_model(model, X_test, y_test)
 
     paths["model"].parent.mkdir(parents=True, exist_ok=True)
-    joblib.dump(model, paths["model"])
+    joblib.dump(train_model(X, y, args.random_state), paths["model"])
 
     paths["metrics"].parent.mkdir(parents=True, exist_ok=True)
     with paths["metrics"].open("w", encoding="utf-8") as handle:
@@ -59,8 +61,8 @@ def train_command(args: argparse.Namespace) -> None:
 
     preds = model.predict(X_test)
     plt.figure(figsize=(10, 5))
-    plt.plot(full_df.loc[y_test.index, "date"], y_test.values, label="Actual")
-    plt.plot(full_df.loc[y_test.index, "date"], preds, label="Predicted")
+    plt.plot(full_df.loc[y_test.index, "target_date"], y_test.values, label="Actual")
+    plt.plot(full_df.loc[y_test.index, "target_date"], preds, label="Predicted")
     plt.title(f"{args.ticker} Next-week Close Prediction")
     plt.xlabel("Date")
     plt.ylabel("Price")
@@ -78,14 +80,12 @@ def run_command(args: argparse.Namespace) -> None:
     train_command(args)
     paths = _paths(args.ticker)
     df = load_raw_data(paths["raw"])
-    X, y, full_df = build_features(df, args.horizon_days)
     model = joblib.load(paths["model"])
 
-    last_features = X.tail(1)
-    forecast = model.predict(last_features)[0]
-    last_date = full_df.loc[last_features.index[0], "date"]
+    forecast = model.predict(latest_features(df))[0]
     print(
-        f"Forecasted close for {args.ticker} on {last_date + pd.Timedelta(days=args.horizon_days)}: {forecast:.2f}"
+        f"{args.ticker} forecast {args.horizon_days} trading sessions "
+        f"after {df['date'].max():%Y-%m-%d}: {forecast:.2f}"
     )
 
 

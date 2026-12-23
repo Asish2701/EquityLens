@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 
 
-def build_features(df: pd.DataFrame, horizon_days: int) -> tuple[pd.DataFrame, pd.Series, pd.DataFrame]:
+def feature_rows(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     df = df.sort_values("date").copy()
     numeric_cols = ["open", "high", "low", "close", "adj_close", "volume"]
     for col in numeric_cols:
@@ -19,9 +19,7 @@ def build_features(df: pd.DataFrame, horizon_days: int) -> tuple[pd.DataFrame, p
     df["vol_10"] = df["close"].rolling(10).std()
     df["volume_change"] = df["volume"].pct_change()
 
-    df["target"] = df["close"].shift(-horizon_days)
-
-    df = df.dropna().reset_index(drop=True)
+    df = df.replace([np.inf, -np.inf], np.nan).reset_index(drop=True)
 
     feature_cols = [
         "open",
@@ -40,6 +38,23 @@ def build_features(df: pd.DataFrame, horizon_days: int) -> tuple[pd.DataFrame, p
         "volume_change",
     ]
 
-    X = df[feature_cols]
-    y = df["target"]
-    return X, y, df
+    return df[feature_cols], df
+
+
+def build_features(df: pd.DataFrame, horizon_days: int) -> tuple[pd.DataFrame, pd.Series, pd.DataFrame]:
+    if horizon_days < 1:
+        raise ValueError("Forecast horizon must be positive")
+    X, rows = feature_rows(df)
+    rows["target"] = rows["close"].shift(-horizon_days)
+    rows["target_date"] = rows["date"].shift(-horizon_days)
+    valid = X.notna().all(axis=1) & rows["target"].notna()
+    full = rows.loc[valid].reset_index(drop=True)
+    return full[X.columns], full["target"], full
+
+
+def latest_features(df: pd.DataFrame) -> pd.DataFrame:
+    X, _ = feature_rows(df)
+    latest = X.tail(1)
+    if latest.empty or latest.isna().any().any():
+        raise ValueError("Latest session has insufficient price or volume history")
+    return latest

@@ -1,7 +1,6 @@
 # The deployed API uses api/requirements.txt. Keep the local ML stack out.
 /requirements.txt
 /pyproject.toml
-/src/
 /tests/
 /notebooks/
 /data/
