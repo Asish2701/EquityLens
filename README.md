@@ -86,11 +86,9 @@ Typical flow for Vercel:
 2. Keep the project root at the repository root.
 3. Set `INDIANAPI_KEY` in the Vercel project settings.
 4. Leave `VITE_API_BASE_URL` unset to use the same-origin `/api/forecast` function, or set it to an external backend URL if you deploy the API elsewhere.
-5. Vercel will run `cd frontend && npm install && npm run build` during the FastAPI deployment.
+5. Use the Other framework preset. [vercel.json](vercel.json) runs `cd frontend && npm ci && npm run build` and publishes `frontend/dist`.
 
-### Vercel
-
-This repository includes a root [vercel.json](vercel.json) and a top-level FastAPI app at [main.py](main.py) so the frontend and forecast API can be deployed together.
+Vercel serves the health check at [`/api`](api/index.py) and the forecast endpoint at [`/api/forecast`](api/forecast.py). Both use the same FastAPI app.
 
 ## Notes
 

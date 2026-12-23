@@ -26,3 +26,11 @@ def test_build_features_smoke():
 def test_vercel_entrypoint_exports_app():
     module = importlib.import_module("api.index")
     assert hasattr(module, "app")
+
+
+def test_vercel_forecast_entrypoint():
+    module = importlib.import_module("api.forecast")
+    assert any(
+        route.path == "/api/forecast" and "GET" in route.methods
+        for route in module.app.routes
+    )
