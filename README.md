@@ -58,13 +58,14 @@ pip install -r requirements.txt
 3. Run the API server:
 
 ```
-python -m uvicorn stock_future_analysis.api:app --reload --port 8000
+python -m uvicorn api.prediction:app --reload --port 8000 --env-file .env
 ```
 
 The API exposes:
 
 ```
 GET /api/forecast?stock_id=TATASTEEL
+GET /api/prediction?symbol=TATASTEEL
 ```
 
 Outputs are saved to:
@@ -72,12 +73,17 @@ Outputs are saved to:
 - models/ for trained models
 - reports/ for metrics and charts
 
+## Dashboard
+
+Start the API above from the repository root, then run `cd frontend && npm ci && npm run dev`. Omit `--env-file .env` if no file exists. Only analyst targets require an IndianAPI key.
+
+The model uses up to two years of Yahoo Finance daily prices for the NSE ticker. It skips today's bar before 16:00 IST. It evaluates five-session forecasts on the last 60 labeled rows with an earlier, disjoint training period, then refits on all labeled rows for inference. The chart uses approximate trading-session windows. Saved forecasts under `frontend/public/snapshots` are dated fallbacks and do not update automatically.
+
 ## Deployment
 
 The app can run as a single Vercel deployment with the React frontend and a Python `/api/forecast` endpoint on the same domain. For deployment, set these environment variables:
 
 - `INDIANAPI_KEY` for the Python proxy function.
-- `FRONTEND_ORIGINS` or `CORS_ORIGINS` if you also run the local FastAPI app.
 - `VITE_API_BASE_URL` only if you want the frontend to point to a separate backend URL.
 
 Typical flow for Vercel:
@@ -86,11 +92,9 @@ Typical flow for Vercel:
 2. Keep the project root at the repository root.
 3. Set `INDIANAPI_KEY` in the Vercel project settings.
 4. Leave `VITE_API_BASE_URL` unset to use the same-origin `/api/forecast` function, or set it to an external backend URL if you deploy the API elsewhere.
-5. Vercel will run `cd frontend && npm install && npm run build` during the FastAPI deployment.
+5. Use the Other framework preset. [vercel.json](vercel.json) runs `cd frontend && npm ci && npm run build` and publishes `frontend/dist`.
 
-### Vercel
-
-This repository includes a root [vercel.json](vercel.json) and a top-level FastAPI app at [main.py](main.py) so the frontend and forecast API can be deployed together.
+Vercel serves the health check at [`/api`](api/index.py) and the forecast endpoint at [`/api/forecast`](api/forecast.py). Both use the same FastAPI app.
 
 ## Notes
 
